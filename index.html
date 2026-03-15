@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Python Concurrency Chaos - PyCon Hyderabad 2026</title>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reset.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+
+    <style>
+        :root {
+            --python-blue: #306998;
+            --python-yellow: #FFD43B;
+            --accent-green: #50fa7b;
+            --accent-red: #ff5555;
+            --accent-purple: #bd93f9;
+            --accent-orange: #ffb86c;
+            --accent-cyan: #8be9fd;
+        }
+
+        .reveal {
+            font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        .reveal h1, .reveal h2, .reveal h3 {
+            text-transform: none;
+            font-weight: 700;
+        }
+
+        .reveal h1 {
+            font-size: 2.2em;
+        }
+
+        .reveal h2 {
+            font-size: 1.6em;
+            color: var(--python-yellow);
+        }
+
+        .reveal h3 {
+            font-size: 1.2em;
+            color: var(--accent-cyan);
+        }
+
+        .python-logo {
+            font-size: 3em;
+        }
+
+        .highlight-yellow {
+            color: var(--python-yellow);
+            font-weight: bold;
+        }
+
+        .highlight-green {
+            color: var(--accent-green);
+            font-weight: bold;
+        }
+
+        .highlight-red {
+            color: var(--accent-red);
+            font-weight: bold;
+        }
+
+        .highlight-purple {
+            color: var(--accent-purple);
+            font-weight: bold;
+        }
+
+        .highlight-cyan {
+            color: var(--accent-cyan);
+        }
+
+        .highlight-orange {
+            color: var(--accent-orange);
+            font-weight: bold;
+        }
+
+        .emoji-big {
+            font-size: 1.5em;
+        }
+
+        .two-col {
+            display: flex;
+            gap: 2em;
+            align-items: flex-start;
+        }
+
+        .two-col > * {
+            flex: 1;
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.65em;
+            margin-top: 0.5em;
+        }
+
+        .comparison-table th {
+            background: var(--python-blue);
+            color: white;
+            padding: 0.5em 0.8em;
+            text-align: left;
+        }
+
+        .comparison-table td {
+            padding: 0.4em 0.8em;
+            border-bottom: 1px solid #444;
+        }
+
+        .comparison-table tr:nth-child(even) {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .decision-tree {
+            text-align: left;
+            font-size: 0.7em;
+            line-height: 1.8;
+        }
+
+        .decision-tree .q {
+            color: var(--python-yellow);
+            font-weight: bold;
+        }
+
+        .decision-tree .a {
+            color: var(--accent-green);
+            margin-left: 1.5em;
+        }
+
+        .box {
+            border: 2px solid var(--python-yellow);
+            border-radius: 12px;
+            padding: 0.8em 1.2em;
+            margin: 0.5em 0;
+            background: rgba(48, 105, 152, 0.15);
+        }
+
+        .box-green {
+            border-color: var(--accent-green);
+            background: rgba(80, 250, 123, 0.08);
+        }
+
+        .box-red {
+            border-color: var(--accent-red);
+            background: rgba(255, 85, 85, 0.08);
+        }
+
+        .box-purple {
+            border-color: var(--accent-purple);
+            background: rgba(189, 147, 249, 0.08);
+        }
+
+        .timeline {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1em 0;
+            font-size: 0.55em;
+        }
+
+        .timeline-item {
+            text-align: center;
+            flex: 1;
+            position: relative;
+        }
+
+        .timeline-item::after {
+            content: '→';
+            position: absolute;
+            right: -0.5em;
+            top: 0;
+            font-size: 1.5em;
+            color: var(--python-yellow);
+        }
+
+        .timeline-item:last-child::after {
+            content: '';
+        }
+
+        .timeline-year {
+            color: var(--python-yellow);
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+
+        .benchmark-bar {
+            display: flex;
+            align-items: center;
+            margin: 0.3em 0;
+            font-size: 0.65em;
+        }
+
+        .benchmark-bar .label {
+            width: 180px;
+            text-align: right;
+            padding-right: 1em;
+        }
+
+        .benchmark-bar .bar {
+            height: 30px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            padding-left: 0.5em;
+            color: #000;
+            font-weight: bold;
+            transition: width 0.8s ease;
+        }
+
+        .pitfall-icon::before {
+            content: '⚠️ ';
+        }
+
+        .tip-icon::before {
+            content: '💡 ';
+        }
+
+        .reveal pre {
+            width: 100%;
+            font-size: 0.48em;
+        }
+
+        .reveal pre code {
+            max-height: 520px;
+            border-radius: 8px;
+        }
+
+        .small-code pre {
+            font-size: 0.42em;
+        }
+
+        .speaker-note {
+            display: none;
+        }
+
+        .poll-option {
+            font-size: 0.9em;
+            margin: 0.4em 0;
+            padding: 0.4em 0.8em;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-left: 4px solid var(--python-yellow);
+        }
+
+        .section-badge {
+            display: inline-block;
+            background: var(--python-blue);
+            color: white;
+            padding: 0.2em 0.8em;
+            border-radius: 20px;
+            font-size: 0.5em;
+            margin-bottom: 0.5em;
+        }
+
+        .qr-placeholder {
+            width: 200px;
+            height: 200px;
+            border: 3px dashed var(--python-yellow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 1em auto;
+            border-radius: 12px;
+            font-size: 0.6em;
+            color: #888;
+        }
+
+        .takeaway-list {
+            text-align: left;
+            font-size: 0.75em;
+            list-style: none;
+        }
+
+        .takeaway-list li {
+            margin: 0.6em 0;
+            padding-left: 1.5em;
+            position: relative;
+        }
+
+        .takeaway-list li::before {
+            content: '✓';
+            color: var(--accent-green);
+            position: absolute;
+            left: 0;
+            font-weight: bold;
+        }
+
+        .arch-diagram {
+            font-family: 'Courier New', monospace;
+            font-size: 0.5em;
+            text-align: left;
+            line-height: 1.4;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 1em;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="reveal">
+        <div class="slides">
+
+<!-- ============================================================ -->
+<!-- TITLE SLIDE -->
+<!-- ============================================================ -->
+<section>
+    <section data-background-gradient="linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)">
+        <img src="static/logo.svg" alt="PyConf Logo" style="width: 180px; margin-bottom: 0.3em;" />
+        <h1>Python Concurrency <span class="highlight-yellow">Chaos</span></h1>
+        <h3>Async, Threads, GIL-free, and Beyond</h3>
+        <br/>
+        <p style="font-size: 0.7em; color: #888;">
+            PyConf Hyderabad 2026<br/>
+            <span class="highlight-cyan">Vivek Keshore</span>
+        </p>
+
+        <aside class="notes">
+            Welcome everyone! How many of you have written concurrent Python code
+            and had it behave... unexpectedly? That's what we're here to fix today.
+        </aside>
+    </section>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 1: INTRODUCTION (5 min) -->
+<!-- ============================================================ -->
+
+<!-- Audience Polls -->
+<section>
+    <section>
+        <span class="section-badge">Introduction</span>
+        <h2>Quick Show of Hands 🙋</h2>
+        <div class="poll-option fragment">Who has used <span class="highlight-yellow">asyncio</span> in production?</div>
+        <div class="poll-option fragment">Who has hit <span class="highlight-red">GIL</span> performance walls?</div>
+        <div class="poll-option fragment">Who has confused <span class="highlight-purple">processes</span> and <span class="highlight-cyan">threads</span>?</div>
+        <div class="poll-option fragment">Who has debugged a <span class="highlight-red">race condition</span> at 2 AM?</div>
+        <br />
+        <p class="fragment" style="font-size: 0.8em;">If you raised your hand - <span class="highlight-green">this talk is for you.</span></p>
+
+        <aside class="notes">
+            Get the audience engaged immediately. Pause after each question.
+            The 2 AM question always gets laughs. Use it to build rapport.
+        </aside>
+    </section>
+</section>
+
+<!-- The Chaos -->
+<section>
+    <section data-auto-animate>
+        <h2>The Concurrency <span class="highlight-red">Chaos</span></h2>
+        <p style="font-size: 0.75em;">Python gives you <em>many</em> ways to do concurrency...</p>
+    </section>
+
+    <section data-auto-animate>
+        <h2>The Concurrency <span class="highlight-red">Chaos</span></h2>
+        <p style="font-size: 0.75em;">Python gives you <em>many</em> ways to do concurrency...</p>
+        <div style="font-size: 0.65em;" class="two-col">
+            <div>
+                <div class="box fragment">🔄 <strong>asyncio</strong> - coroutines & event loop</div>
+                <div class="box fragment">🧵 <strong>threading</strong> - shared memory threads</div>
+                <div class="box fragment">⚙️ <strong>multiprocessing</strong> - separate processes</div>
+            </div>
+            <div>
+                <div class="box fragment">🔓 <strong>free-threading</strong> - no GIL! (3.13+)</div>
+                <div class="box fragment">🏗️ <strong>subinterpreters</strong> - isolated GILs</div>
+                <div class="box fragment">📦 <strong>concurrent.futures</strong> - high-level API</div>
+            </div>
+        </div>
+        <p class="fragment" style="font-size: 0.7em; margin-top: 1em;">
+            <span class="highlight-yellow">Which one do you pick? When? Why?</span>
+        </p>
+
+        <aside class="notes">
+            This is the problem statement. Too many choices, not enough guidance.
+            By the end of this talk, you'll have a clear decision framework.
+        </aside>
+    </section>
+</section>
+
+<!-- Timeline -->
+<section>
+    <h2>Python's Concurrency <span class="highlight-cyan">Evolution</span></h2>
+    <div class="timeline">
+        <div class="timeline-item">
+            <div class="timeline-year">2001</div>
+            <div>threading<br/>module</div>
+        </div>
+        <div class="timeline-item">
+            <div class="timeline-year">2006</div>
+            <div>multiprocessing<br/>(PEP 371)</div>
+        </div>
+        <div class="timeline-item">
+            <div class="timeline-year">2014</div>
+            <div>asyncio<br/>(PEP 3156)</div>
+        </div>
+        <div class="timeline-item">
+            <div class="timeline-year">2015</div>
+            <div>async/await<br/>(PEP 492)</div>
+        </div>
+        <div class="timeline-item">
+            <div class="timeline-year">2024</div>
+            <div>Free-threading<br/>(PEP 703)</div>
+        </div>
+        <div class="timeline-item">
+            <div class="timeline-year">2025</div>
+            <div>Subinterpreters<br/>(PEP 734)</div>
+        </div>
+    </div>
+    <p class="fragment" style="font-size: 0.7em;">
+        We're at the most <span class="highlight-green">exciting moment</span> in Python concurrency history!
+    </p>
+
+    <aside class="notes">
+        Walk through the timeline quickly. Emphasize that 2024-2025 is a revolution.
+        Free-threading is the biggest change to CPython in decades.
+    </aside>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 2: TOOL DEEP DIVE - ASYNCIO (4 min) -->
+<!-- ============================================================ -->
+
+<!-- Asyncio: Concept -->
+<section>
+    <section data-auto-animate>
+        <span class="section-badge">Tool Deep Dive</span>
+        <h2>1. Asyncio</h2>
+        <h3>Cooperative multitasking for I/O</h3>
+    </section>
+
+    <section data-auto-animate>
+        <h2>1. Asyncio</h2>
+        <h3>How it works</h3>
+        <div style="border: 2px solid var(--python-yellow); border-radius: 12px; padding: 1em 1.5em; background: rgba(0,0,0,0.3); font-size: 0.6em; text-align: left; max-width: 700px; margin: 0 auto;">
+            <p style="text-align: center; color: var(--python-yellow); font-weight: bold; font-size: 1.3em; margin-bottom: 0.6em;">EVENT LOOP</p>
+            <div style="margin-bottom: 0.8em;">
+                <p style="margin: 0.3em 0;">Task A &nbsp;&#x2794;&nbsp; <code>await fetch()</code> &nbsp;&#x2794;&nbsp; <span class="highlight-red">suspended</span></p>
+                <p style="margin: 0.3em 0;">Task B &nbsp;&#x2794;&nbsp; <code>await fetch()</code> &nbsp;&#x2794;&nbsp; <span class="highlight-red">suspended</span></p>
+                <p style="margin: 0.3em 0;">Task C &nbsp;&#x2794;&nbsp; <code>await fetch()</code> &nbsp;&#x2794;&nbsp; <span class="highlight-red">suspended</span></p>
+            </div>
+            <hr style="border-color: #444; margin: 0.6em 0;" />
+            <div style="margin-bottom: 0.8em;">
+                <p style="margin: 0.3em 0;">Response A arrives &nbsp;&#x2794;&nbsp; Task A <span class="highlight-green">resumes</span></p>
+                <p style="margin: 0.3em 0;">Response C arrives &nbsp;&#x2794;&nbsp; Task C <span class="highlight-green">resumes</span></p>
+                <p style="margin: 0.3em 0;">Response B arrives &nbsp;&#x2794;&nbsp; Task B <span class="highlight-green">resumes</span></p>
+            </div>
+            <p style="text-align: center; color: var(--accent-cyan); font-weight: bold; margin: 0;">
+                Total time = max(A, B, C) &nbsp; not &nbsp; sum(A, B, C)!
+            </p>
+        </div>
+        <p class="fragment" style="font-size: 0.65em; margin-top: 0.8em;">
+            Single thread, single core - but <span class="highlight-green">concurrent</span> I/O!
+        </p>
+
+        <aside class="notes">
+            Key insight: async is NOT parallel. It's concurrent. One thread, but
+            we don't waste time waiting for I/O. The event loop switches between
+            tasks at await points.
+        </aside>
+    </section>
+</section>
+
+<!-- Asyncio: Code -->
+<section>
+    <section data-auto-animate>
+        <h2>Sync vs Async - <span class="highlight-red">The Slow Way</span></h2>
+        <pre data-id="code-async"><code class="python" data-trim data-line-numbers="1-8|3-4|6-8">
+import requests
+
+def fetch(url):
+    return requests.get(url)
+
+# Sequential - each waits for the previous
+for url in urls:
+    fetch(url)  # 5 URLs × 1s = 5 seconds 😴
+        </code></pre>
+    </section>
+
+    <section data-auto-animate>
+        <h2>Sync vs Async - <span class="highlight-green">The Fast Way</span></h2>
+        <pre data-id="code-async"><code class="python" data-trim data-line-numbers="1-10|3-5|7-10">
+import aiohttp, asyncio
+
+async def fetch(session, url):
+    async with session.get(url) as resp:
+        return await resp.json()
+
+async def main():
+    async with aiohttp.ClientSession() as session:
+        tasks = [fetch(session, url) for url in urls]
+        results = await asyncio.gather(*tasks)  # ~1 second! 🚀
+        </code></pre>
+        <p class="fragment" style="font-size: 0.7em;">
+            <span class="highlight-green">5x faster</span> - all requests fly concurrently!
+        </p>
+
+        <aside class="notes">
+            Walk through the auto-animate transition. The code transforms from
+            sync to async. Highlight gather() as the key - it runs all tasks concurrently.
+        </aside>
+    </section>
+</section>
+
+<!-- Asyncio: Pitfall -->
+<section>
+    <h2 class="pitfall-icon">Asyncio Pitfall</h2>
+    <div class="two-col" style="font-size: 0.55em;">
+        <div class="box box-red">
+            <h3 style="color: var(--accent-red); font-size: 1.1em;">❌ Blocking the loop</h3>
+            <pre style="font-size: 0.85em;"><code class="python" data-trim data-line-numbers>
+async def bad():
+
+    # BLOCKS the entire event loop!
+    time.sleep(5)
+
+    # Also bad: CPU-heavy work
+    result = compute_heavy_thing()
+            </code></pre>
+        </div>
+        <div class="box box-green">
+            <h3 style="color: var(--accent-green); font-size: 1.1em;">✅ The right way</h3>
+            <pre style="font-size: 0.85em;"><code class="python" data-trim data-line-numbers>
+async def good():
+    # Non-blocking sleep
+    await asyncio.sleep(5)
+
+    # Offload CPU work to a thread
+    result = await loop.run_in_executor(
+        None, compute_heavy_thing)
+            </code></pre>
+        </div>
+    </div>
+    <p class="fragment" style="font-size: 0.7em;">
+        <span class="tip-icon highlight-yellow">Rule: Never block the event loop. Use <code>await</code> or <code>run_in_executor()</code>.</span>
+    </p>
+
+    <aside class="notes">
+        This is the #1 mistake people make with asyncio. They put blocking code
+        inside async functions and wonder why it's slow. The event loop is single-threaded!
+    </aside>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 2: TOOL DEEP DIVE - THREADING (4 min) -->
+<!-- ============================================================ -->
+
+<!-- Threading: Concept -->
+<section>
+    <section data-auto-animate>
+        <span class="section-badge">Tool Deep Dive</span>
+        <h2>2. Threading</h2>
+        <h3>Shared memory, one GIL to rule them all</h3>
+    </section>
+
+    <section data-auto-animate>
+        <h2>2. Threading</h2>
+        <h3>The GIL Problem</h3>
+        <div style="font-size: 0.6em;">
+            <p style="color: var(--python-yellow); font-weight: bold; margin-bottom: 0.5em;">With GIL (standard Python):</p>
+            <div style="display: flex; justify-content: center; gap: 1em; margin-bottom: 0.3em;">
+                <div style="border: 2px solid var(--accent-green); border-radius: 8px; padding: 0.4em 1em; background: rgba(80,250,123,0.15); text-align: center;">
+                    <div>T1 🔒</div>
+                    <div style="font-size: 0.8em; color: #aaa;">running</div>
+                </div>
+                <div style="border: 2px solid #666; border-radius: 8px; padding: 0.4em 1em; background: rgba(255,255,255,0.05); text-align: center; opacity: 0.5;">
+                    <div>T2 ⏸</div>
+                    <div style="font-size: 0.8em; color: #aaa;">waiting</div>
+                </div>
+                <div style="border: 2px solid #666; border-radius: 8px; padding: 0.4em 1em; background: rgba(255,255,255,0.05); text-align: center; opacity: 0.5;">
+                    <div>T3 ⏸</div>
+                    <div style="font-size: 0.8em; color: #aaa;">waiting</div>
+                </div>
+            </div>
+            <p style="color: #888; margin: 0.2em 0;">&#x25BC; GIL switches &#x25BC;</p>
+            <div style="display: flex; justify-content: center; gap: 1em; margin-bottom: 0.6em;">
+                <div style="border: 2px solid #666; border-radius: 8px; padding: 0.4em 1em; background: rgba(255,255,255,0.05); text-align: center; opacity: 0.5;">
+                    <div>T1 ⏸</div>
+                    <div style="font-size: 0.8em; color: #aaa;">waiting</div>
+                </div>
+                <div style="border: 2px solid var(--accent-green); border-radius: 8px; padding: 0.4em 1em; background: rgba(80,250,123,0.15); text-align: center;">
+                    <div>T2 🔒</div>
+                    <div style="font-size: 0.8em; color: #aaa;">running</div>
+                </div>
+                <div style="border: 2px solid #666; border-radius: 8px; padding: 0.4em 1em; background: rgba(255,255,255,0.05); text-align: center; opacity: 0.5;">
+                    <div>T3 ⏸</div>
+                    <div style="font-size: 0.8em; color: #aaa;">waiting</div>
+                </div>
+            </div>
+            <p style="margin: 0.2em 0;">Only <span class="highlight-red">ONE thread</span> runs Python bytecode at a time!</p>
+            <div style="display: flex; justify-content: center; gap: 2em; margin-top: 0.6em;">
+                <span><span class="highlight-green">I/O:</span> GIL released during waits &#x2794; threads work!</span>
+                <span><span class="highlight-red">CPU:</span> GIL blocks parallelism &#x2794; threads DON'T help!</span>
+            </div>
+        </div>
+
+        <aside class="notes">
+            The GIL is a mutex that protects Python objects. Only one thread can
+            execute Python bytecode at a time. But it's released during I/O operations,
+            which is why threading helps for I/O-bound work.
+        </aside>
+    </section>
+</section>
+
+<!-- Threading: Demo -->
+<section>
+    <section data-auto-animate>
+        <h2>Threading for I/O - <span class="highlight-green">Works great!</span></h2>
+        <pre data-id="code-thread"><code class="python" data-trim data-line-numbers="1-9|5-9">
+from concurrent.futures import ThreadPoolExecutor
+import time
+
+def io_task():
+    time.sleep(1)  # GIL released during sleep!
+
+with ThreadPoolExecutor(max_workers=5) as pool:
+    futures = [pool.submit(io_task) for _ in range(5)]
+# 5 tasks × 1s = ~1 second (not 5!) ✅
+        </code></pre>
+    </section>
+
+    <section data-auto-animate>
+        <h2>Threading for CPU - <span class="highlight-red">GIL blocks you!</span></h2>
+        <pre data-id="code-thread"><code class="python" data-trim data-line-numbers="1-11|3-6|8-11">
+from concurrent.futures import ThreadPoolExecutor
+
+def cpu_task():
+    total = 0
+    for i in range(30_000_000):
+        total += i  # GIL held the entire time!
+
+# Single-threaded:  3.2s
+# Two threads:      3.4s  😱 SLOWER due to GIL contention!
+with ThreadPoolExecutor(max_workers=2) as pool:
+    pool.submit(cpu_task); pool.submit(cpu_task)
+        </code></pre>
+        <p class="fragment" style="font-size: 0.7em;">
+            Threads + CPU-bound + GIL = <span class="highlight-red">no speedup</span> (or worse!)
+        </p>
+    </section>
+</section>
+
+<!-- Free-Threading -->
+<section>
+    <section data-auto-animate>
+        <h2>🔓 Free-Threading <span class="highlight-green">(Python 3.13+)</span></h2>
+        <p style="font-size: 0.75em;">PEP 703 - The GIL is <em>optional</em> now!</p>
+    </section>
+
+    <section data-auto-animate>
+        <h2>🔓 Free-Threading <span class="highlight-green">(Python 3.13+)</span></h2>
+        <div style="font-size: 0.6em;">
+            <p style="color: var(--python-yellow); font-weight: bold; margin-bottom: 0.5em;">Free-threaded Python (python3.13t):</p>
+            <div style="display: flex; justify-content: center; gap: 1em; margin-bottom: 0.5em;">
+                <div style="border: 2px solid var(--accent-green); border-radius: 8px; padding: 0.5em 1em; background: rgba(80,250,123,0.15); text-align: center;">
+                    <div style="font-size: 1.2em;">T1 🏃</div>
+                    <div style="color: var(--accent-cyan); font-size: 0.85em;">Core 1</div>
+                </div>
+                <div style="border: 2px solid var(--accent-green); border-radius: 8px; padding: 0.5em 1em; background: rgba(80,250,123,0.15); text-align: center;">
+                    <div style="font-size: 1.2em;">T2 🏃</div>
+                    <div style="color: var(--accent-cyan); font-size: 0.85em;">Core 2</div>
+                </div>
+                <div style="border: 2px solid var(--accent-green); border-radius: 8px; padding: 0.5em 1em; background: rgba(80,250,123,0.15); text-align: center;">
+                    <div style="font-size: 1.2em;">T3 🏃</div>
+                    <div style="color: var(--accent-cyan); font-size: 0.85em;">Core 3</div>
+                </div>
+                <div style="border: 2px solid var(--accent-green); border-radius: 8px; padding: 0.5em 1em; background: rgba(80,250,123,0.15); text-align: center;">
+                    <div style="font-size: 1.2em;">T4 🏃</div>
+                    <div style="color: var(--accent-cyan); font-size: 0.85em;">Core 4</div>
+                </div>
+            </div>
+            <p style="margin: 0;"><span class="highlight-green">ALL threads</span> run simultaneously!</p>
+        </div>
+        <pre class="fragment"><code class="python" data-trim data-line-numbers="1-8">
+import sys
+
+# Check if GIL is disabled
+is_free = not sys._is_gil_enabled()
+print(f"GIL enabled: {sys._is_gil_enabled()}")
+
+# Same threading code - now with REAL parallelism!
+# 4 threads on 4 cores → ~4x speedup for CPU work
+        </code></pre>
+        <pre class="fragment"><code class="bash" data-trim>
+# Install free-threaded Python
+$ python3.13t my_script.py   # 't' suffix = free-threaded build
+        </code></pre>
+
+        <aside class="notes">
+            This is the big news! Python 3.13 ships with an experimental free-threaded
+            build. Same code, but threads now run truly in parallel.
+            By 2026, this should be much more stable.
+        </aside>
+    </section>
+</section>
+
+<!-- Race Condition -->
+<section>
+    <h2 class="pitfall-icon">Threading Pitfall: Race Conditions</h2>
+    <div class="two-col" style="font-size: 0.55em;">
+        <div class="box box-red">
+            <h3 style="color: var(--accent-red); font-size: 1.1em;">❌ Unsafe</h3>
+            <pre style="font-size: 0.85em;"><code class="python" data-trim data-line-numbers>
+counter = 0
+
+def increment():
+    global counter
+    for _ in range(1_000_000):
+        counter += 1
+        # read → modify → write
+
+# Expected 4,000,000
+# Got: 2,731,894 😱
+            </code></pre>
+        </div>
+        <div class="box box-green">
+            <h3 style="color: var(--accent-green); font-size: 1.1em;">✅ With Lock</h3>
+            <pre style="font-size: 0.85em;"><code class="python" data-trim data-line-numbers>
+counter = 0
+lock = threading.Lock()
+
+def increment():
+    global counter
+    for _ in range(1_000_000):
+        with lock:
+            counter += 1
+
+# Got 4,000,000 ✅
+            </code></pre>
+        </div>
+    </div>
+    <p class="fragment" style="font-size: 0.7em;">
+        <span class="tip-icon highlight-yellow">Free-threading makes race conditions MORE likely - locks are essential!</span>
+    </p>
+
+    <aside class="notes">
+        This is even more critical with free-threading! Under GIL, race conditions
+        were somewhat masked. Without GIL, they become real bugs immediately.
+    </aside>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 2: TOOL DEEP DIVE - MULTIPROCESSING (4 min) -->
+<!-- ============================================================ -->
+
+<!-- Multiprocessing: Concept -->
+<section>
+    <section data-auto-animate>
+        <span class="section-badge">Tool Deep Dive</span>
+        <h2>3. Multiprocessing</h2>
+        <h3>Separate processes, separate GILs</h3>
+    </section>
+
+    <section data-auto-animate>
+        <h2>3. Multiprocessing</h2>
+        <h3>True CPU parallelism (the proven way)</h3>
+        <div style="display: flex; justify-content: center; gap: 1.2em; font-size: 0.6em;">
+            <div style="border: 2px solid var(--accent-orange); border-radius: 12px; padding: 0.8em 1em; background: rgba(255,184,108,0.08); text-align: center;">
+                <div style="font-weight: bold; color: var(--accent-orange); margin-bottom: 0.4em;">Process 1</div>
+                <div style="border: 1px solid #555; border-radius: 6px; padding: 0.4em 0.6em; background: rgba(0,0,0,0.2); font-size: 0.9em;">
+                    <div>Own GIL</div>
+                    <div>Own Memory</div>
+                    <div>Own Objects</div>
+                </div>
+                <div style="color: var(--accent-cyan); font-size: 0.85em; margin-top: 0.3em;">Core 1</div>
+            </div>
+            <div style="border: 2px solid var(--accent-orange); border-radius: 12px; padding: 0.8em 1em; background: rgba(255,184,108,0.08); text-align: center;">
+                <div style="font-weight: bold; color: var(--accent-orange); margin-bottom: 0.4em;">Process 2</div>
+                <div style="border: 1px solid #555; border-radius: 6px; padding: 0.4em 0.6em; background: rgba(0,0,0,0.2); font-size: 0.9em;">
+                    <div>Own GIL</div>
+                    <div>Own Memory</div>
+                    <div>Own Objects</div>
+                </div>
+                <div style="color: var(--accent-cyan); font-size: 0.85em; margin-top: 0.3em;">Core 2</div>
+            </div>
+            <div style="border: 2px solid var(--accent-orange); border-radius: 12px; padding: 0.8em 1em; background: rgba(255,184,108,0.08); text-align: center;">
+                <div style="font-weight: bold; color: var(--accent-orange); margin-bottom: 0.4em;">Process 3</div>
+                <div style="border: 1px solid #555; border-radius: 6px; padding: 0.4em 0.6em; background: rgba(0,0,0,0.2); font-size: 0.9em;">
+                    <div>Own GIL</div>
+                    <div>Own Memory</div>
+                    <div>Own Objects</div>
+                </div>
+                <div style="color: var(--accent-cyan); font-size: 0.85em; margin-top: 0.3em;">Core 3</div>
+            </div>
+        </div>
+        <p class="fragment" style="font-size: 0.65em;">
+            Each process = separate Python interpreter = separate GIL = <span class="highlight-green">true parallelism</span>
+        </p>
+
+        <aside class="notes">
+            Multiprocessing has been the go-to for CPU-bound parallelism since 2006.
+            Each process has its own memory space and GIL, so they truly run in parallel.
+        </aside>
+    </section>
+</section>
+
+<!-- Multiprocessing: Code -->
+<section>
+    <section data-auto-animate>
+        <h2>ProcessPoolExecutor - <span class="highlight-green">Simple API</span></h2>
+        <pre data-id="code-mp"><code class="python" data-trim data-line-numbers="1-14|1-5|7-14">
+from concurrent.futures import ProcessPoolExecutor
+import math
+
+def is_prime(n):
+    return all(n % i != 0 for i in range(2, int(math.sqrt(n)) + 1))
+
+numbers = [982_451_653, 999_999_937, 15_485_863, 49_979_687]
+
+# Single process: ~4.2s
+# results = [is_prime(n) for n in numbers]
+
+# Multi-process: ~1.1s on 4 cores 🚀
+with ProcessPoolExecutor() as pool:
+    results = list(pool.map(is_prime, numbers))
+        </code></pre>
+    </section>
+
+    <section data-auto-animate>
+        <h2>Data Sharing - <span class="highlight-orange">Queues</span></h2>
+        <pre data-id="code-mp"><code class="python" data-trim data-line-numbers="1-15|3-6|8-15">
+import multiprocessing
+
+def worker(queue, data):
+    result = heavy_computation(data)
+    queue.put(result)  # Send result back
+    # No shared memory - explicit communication!
+
+queue = multiprocessing.Queue()
+processes = [
+    multiprocessing.Process(target=worker, args=(queue, chunk))
+    for chunk in data_chunks
+]
+for p in processes: p.start()
+for p in processes: p.join()
+results = [queue.get() for _ in processes]
+        </code></pre>
+    </section>
+</section>
+
+<!-- Multiprocessing: Pitfalls -->
+<section>
+    <h2 class="pitfall-icon">Multiprocessing Pitfalls</h2>
+    <div style="font-size: 0.7em; text-align: left;">
+        <div class="box box-red fragment">
+            <strong>1. Startup overhead</strong> - Each process = new Python interpreter.<br/>
+            <span style="color: #888;">Don't spawn processes for tiny tasks. Use pools!</span>
+        </div>
+        <div class="box box-red fragment">
+            <strong>2. Serialization cost</strong> - Data must be pickled to cross process boundaries.<br/>
+            <span style="color: #888;">Large objects? Consider <code>multiprocessing.shared_memory</code> (3.8+)</span>
+        </div>
+        <div class="box box-red fragment">
+            <strong>3. Not everything pickles</strong> - Lambdas, closures, open files can't be sent.<br/>
+            <span style="color: #888;">Use top-level functions and simple data types.</span>
+        </div>
+    </div>
+
+    <aside class="notes">
+        These are the main gotchas with multiprocessing. The serialization cost
+        is often underestimated - if you're sending large DataFrames between
+        processes, shared memory is the way to go.
+    </aside>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 2: TOOL DEEP DIVE - SUBINTERPRETERS (3 min) -->
+<!-- ============================================================ -->
+
+<!-- Subinterpreters -->
+<section>
+    <section data-auto-animate>
+        <span class="section-badge">Tool Deep Dive</span>
+        <h2>4. Subinterpreters</h2>
+        <h3>The best of both worlds?</h3>
+    </section>
+
+    <section data-auto-animate>
+        <h2>4. Subinterpreters</h2>
+        <h3>PEP 734 - Python 3.13+ stdlib</h3>
+        <div style="border: 2px solid var(--accent-purple); border-radius: 12px; padding: 1em 1.5em; background: rgba(189,147,249,0.06); max-width: 700px; margin: 0 auto;">
+            <p style="text-align: center; color: var(--accent-purple); font-weight: bold; font-size: 0.8em; margin-bottom: 0.6em;">SINGLE PROCESS</p>
+            <div style="display: flex; justify-content: center; gap: 1em; font-size: 0.6em; margin-bottom: 0.8em;">
+                <div style="border: 2px solid var(--accent-cyan); border-radius: 8px; padding: 0.5em 1em; background: rgba(139,233,253,0.08); text-align: center;">
+                    <div style="font-weight: bold;">Interp 1</div>
+                    <div style="color: #aaa;">Own GIL</div>
+                    <div style="color: #aaa;">Own State</div>
+                </div>
+                <div style="border: 2px solid var(--accent-cyan); border-radius: 8px; padding: 0.5em 1em; background: rgba(139,233,253,0.08); text-align: center;">
+                    <div style="font-weight: bold;">Interp 2</div>
+                    <div style="color: #aaa;">Own GIL</div>
+                    <div style="color: #aaa;">Own State</div>
+                </div>
+                <div style="border: 2px solid var(--accent-cyan); border-radius: 8px; padding: 0.5em 1em; background: rgba(139,233,253,0.08); text-align: center;">
+                    <div style="font-weight: bold;">Interp 3</div>
+                    <div style="color: #aaa;">Own GIL</div>
+                    <div style="color: #aaa;">Own State</div>
+                </div>
+            </div>
+            <div style="font-size: 0.6em; text-align: left; margin: 0 auto; max-width: 400px;">
+                <p style="margin: 0.2em 0;"><span class="highlight-green">&#x2714;</span> Process-like isolation</p>
+                <p style="margin: 0.2em 0;"><span class="highlight-green">&#x2714;</span> Thread-like lightweight</p>
+                <p style="margin: 0.2em 0;"><span class="highlight-green">&#x2714;</span> No pickle/serialization needed</p>
+            </div>
+        </div>
+
+        <aside class="notes">
+            Subinterpreters are the new kid on the block. They give you isolation
+            like processes but within a single process. Each has its own GIL,
+            so they can run truly in parallel.
+        </aside>
+    </section>
+</section>
+
+<!-- Subinterpreters: Code -->
+<section>
+    <section data-auto-animate>
+        <h2>Subinterpreters - <span class="highlight-green">Code</span></h2>
+        <pre data-id="code-sub"><code class="python" data-trim data-line-numbers="1-12|4-9|11-12">
+import interpreters
+import textwrap
+
+# Create an isolated interpreter
+interp = interpreters.create()
+
+code = textwrap.dedent("""
+    total = sum(range(10_000_000))
+    print(f"Computed in subinterpreter: {total:,}")
+""")
+
+interpreters.run_string(interp, code)
+interpreters.destroy(interp)
+        </code></pre>
+    </section>
+
+    <section data-auto-animate>
+        <h2>Subinterpreters - <span class="highlight-cyan">Use Cases</span></h2>
+        <div style="font-size: 0.7em; text-align: left;">
+            <div class="box box-purple fragment">
+                <strong>🔌 Plugin Systems</strong><br/>
+                Run untrusted code in isolation - crashes don't take down the host
+            </div>
+            <div class="box box-purple fragment">
+                <strong>🌐 Web Frameworks</strong><br/>
+                Handle each request in its own interpreter - no shared state bugs
+            </div>
+            <div class="box box-purple fragment">
+                <strong>🔬 Sandboxing</strong><br/>
+                Execute user-submitted code safely - separate namespaces & GILs
+            </div>
+            <div class="box box-purple fragment">
+                <strong>📊 Data Pipelines</strong><br/>
+                Parallel pipeline stages without process overhead
+            </div>
+        </div>
+    </section>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 3: COMPARISON & DECISION FRAMEWORK (5 min) -->
+<!-- ============================================================ -->
+
+<!-- Benchmark Results -->
+<section>
+    <section data-auto-animate>
+        <span class="section-badge">Decision Framework</span>
+        <h2>Benchmark: <span class="highlight-yellow">CPU-bound</span></h2>
+        <div style="font-size: 0.65em;">
+            <div class="benchmark-bar">
+                <span class="label">Sequential</span>
+                <div class="bar" style="width: 400px; background: var(--accent-red);">6.2s</div>
+            </div>
+            <div class="benchmark-bar fragment">
+                <span class="label">Threaded (GIL)</span>
+                <div class="bar" style="width: 420px; background: var(--accent-red);">6.5s 😱</div>
+            </div>
+            <div class="benchmark-bar fragment">
+                <span class="label">Free-threaded</span>
+                <div class="bar" style="width: 120px; background: var(--accent-green);">1.8s</div>
+            </div>
+            <div class="benchmark-bar fragment">
+                <span class="label">Multiprocessing</span>
+                <div class="bar" style="width: 110px; background: var(--accent-green);">1.6s</div>
+            </div>
+        </div>
+        <p class="fragment" style="font-size: 0.6em; color: #888;">
+            6 tasks on 6 cores · Python 3.14 · Apple M2 (representative values)
+        </p>
+
+        <aside class="notes">
+            Show these results alongside the live demo. The visual bars make it
+            crystal clear: threads don't help for CPU-bound work under GIL.
+        </aside>
+    </section>
+
+    <section data-auto-animate>
+        <h2>Benchmark: <span class="highlight-cyan">I/O-bound</span></h2>
+        <div style="font-size: 0.65em;">
+            <div class="benchmark-bar">
+                <span class="label">Sequential</span>
+                <div class="bar" style="width: 400px; background: var(--accent-red);">3.0s</div>
+            </div>
+            <div class="benchmark-bar fragment">
+                <span class="label">Threaded</span>
+                <div class="bar" style="width: 70px; background: var(--accent-green);">0.5s</div>
+            </div>
+            <div class="benchmark-bar fragment">
+                <span class="label">Asyncio</span>
+                <div class="bar" style="width: 68px; background: var(--accent-green);">0.5s</div>
+            </div>
+        </div>
+        <p class="fragment" style="font-size: 0.6em; color: #888;">
+            6 tasks × 0.5s I/O delay · Both threading and asyncio deliver ~6x speedup
+        </p>
+    </section>
+</section>
+
+<!-- Comparison Table -->
+<section>
+    <h2>The <span class="highlight-yellow">Comparison</span></h2>
+    <table class="comparison-table">
+        <thead>
+            <tr>
+                <th>Approach</th>
+                <th>Best For</th>
+                <th>GIL?</th>
+                <th>Memory</th>
+                <th>Overhead</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr class="fragment">
+                <td><span class="highlight-cyan">asyncio</span></td>
+                <td>I/O-bound (high concurrency)</td>
+                <td>Has GIL (irrelevant)</td>
+                <td>Shared</td>
+                <td>Very Low</td>
+            </tr>
+            <tr class="fragment">
+                <td><span class="highlight-cyan">threading</span></td>
+                <td>I/O-bound (simpler code)</td>
+                <td>Has GIL</td>
+                <td>Shared</td>
+                <td>Low</td>
+            </tr>
+            <tr class="fragment">
+                <td><span class="highlight-green">free-threading</span></td>
+                <td>CPU + I/O (true parallel)</td>
+                <td>No GIL!</td>
+                <td>Shared</td>
+                <td>Low</td>
+            </tr>
+            <tr class="fragment">
+                <td><span class="highlight-orange">multiprocessing</span></td>
+                <td>CPU-bound (proven)</td>
+                <td>Own GIL each</td>
+                <td>Isolated</td>
+                <td>High</td>
+            </tr>
+            <tr class="fragment">
+                <td><span class="highlight-purple">subinterpreters</span></td>
+                <td>Isolation + parallelism</td>
+                <td>Own GIL each</td>
+                <td>Isolated</td>
+                <td>Medium</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <aside class="notes">
+        This is the slide people will want to photograph. Pause and let them absorb.
+    </aside>
+</section>
+
+<!-- Decision Tree -->
+<section>
+    <section data-auto-animate>
+        <h2>Decision <span class="highlight-yellow">Framework</span></h2>
+        <div class="decision-tree">
+            <p class="q">Is your task CPU-bound or I/O-bound?</p>
+            <div class="fragment">
+                <p class="a">📡 <strong>I/O-bound</strong> (network, disk, DB)</p>
+                <p style="margin-left: 3em;" class="q">Need 1000s of concurrent connections?</p>
+                <p style="margin-left: 4.5em;" class="a">Yes → <span class="highlight-cyan">asyncio</span></p>
+                <p style="margin-left: 4.5em;" class="a">No, simpler is fine → <span class="highlight-cyan">threading</span></p>
+            </div>
+            <div class="fragment">
+                <p class="a">🖥️ <strong>CPU-bound</strong> (computation, math, ML)</p>
+                <p style="margin-left: 3em;" class="q">Can you use Python 3.13t+?</p>
+                <p style="margin-left: 4.5em;" class="a">Yes → <span class="highlight-green">free-threading</span></p>
+                <p style="margin-left: 4.5em;" class="a">No → <span class="highlight-orange">multiprocessing</span></p>
+            </div>
+            <div class="fragment">
+                <p class="a">🔒 <strong>Need isolation</strong> (plugins, sandboxing)</p>
+                <p style="margin-left: 3em;" class="a">→ <span class="highlight-purple">subinterpreters</span></p>
+            </div>
+        </div>
+
+        <aside class="notes">
+            This is the slide you want people to take away. Walk through each
+            decision point. The key question is always: CPU or I/O?
+        </aside>
+    </section>
+</section>
+
+<!-- Best Practices -->
+<section>
+    <h2>Best <span class="highlight-green">Practices</span></h2>
+    <div style="font-size: 0.65em; text-align: left;">
+        <div class="box box-green fragment">
+            <strong>1. Start simple</strong> - Use <code>concurrent.futures</code> for a clean, high-level API.
+            <pre><code class="python" data-trim>
+# Works with both threads AND processes - just swap the executor!
+from concurrent.futures import ThreadPoolExecutor  # or ProcessPoolExecutor
+with ThreadPoolExecutor() as pool:
+    results = pool.map(my_func, my_data)
+            </code></pre>
+        </div>
+        <div class="box box-green fragment">
+            <strong>2. Profile first</strong> - Don't guess. Measure.
+            <pre><code class="bash" data-trim>
+$ python -m cProfile my_script.py     # CPU profiling
+$ pip install viztracer && viztracer my_script.py  # Visual timeline
+            </code></pre>
+        </div>
+        <div class="box box-green fragment">
+            <strong>3. Handle errors properly</strong>
+            <pre><code class="python" data-trim>
+results = await asyncio.gather(*tasks, return_exceptions=True)
+for result in results:
+    if isinstance(result, Exception):
+        logger.error(f"Task failed: {result}")
+            </code></pre>
+        </div>
+    </div>
+
+    <aside class="notes">
+        Three concrete takeaways. concurrent.futures is the Swiss Army knife.
+        Profiling before optimizing. And error handling - so many people forget
+        to handle exceptions in concurrent code.
+    </aside>
+</section>
+
+<!-- Libraries -->
+<section>
+    <h2>Libraries to <span class="highlight-cyan">Simplify</span></h2>
+    <div style="font-size: 0.7em;">
+        <table class="comparison-table">
+            <thead>
+                <tr>
+                    <th>Library</th>
+                    <th>What it does</th>
+                    <th>When to use</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr class="fragment">
+                    <td><code>anyio</code></td>
+                    <td>Async abstraction layer</td>
+                    <td>Write once, run on asyncio/trio</td>
+                </tr>
+                <tr class="fragment">
+                    <td><code>trio</code></td>
+                    <td>Structured concurrency</td>
+                    <td>When you want sane cancellation</td>
+                </tr>
+                <tr class="fragment">
+                    <td><code>uvloop</code></td>
+                    <td>Drop-in faster event loop</td>
+                    <td>High-perf asyncio apps</td>
+                </tr>
+                <tr class="fragment">
+                    <td><code>ray</code></td>
+                    <td>Distributed computing</td>
+                    <td>Scale beyond one machine</td>
+                </tr>
+                <tr class="fragment">
+                    <td><code>joblib</code></td>
+                    <td>Easy parallel loops</td>
+                    <td>Data science / ML pipelines</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <aside class="notes">
+        Quick overview of the ecosystem. Don't spend too long here - just plant
+        seeds for the audience to explore later.
+    </aside>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 4: CONCLUSION -->
+<!-- ============================================================ -->
+
+<!-- Key Takeaways -->
+<section>
+    <section data-auto-animate>
+        <span class="section-badge">Conclusion</span>
+        <h2>Key <span class="highlight-yellow">Takeaways</span></h2>
+        <ul class="takeaway-list">
+            <li class="fragment"><strong>I/O-bound?</strong> Use <span class="highlight-cyan">asyncio</span> for scale, <span class="highlight-cyan">threading</span> for simplicity</li>
+            <li class="fragment"><strong>CPU-bound?</strong> Use <span class="highlight-orange">multiprocessing</span> today, <span class="highlight-green">free-threading</span> tomorrow</li>
+            <li class="fragment"><strong>Need isolation?</strong> <span class="highlight-purple">Subinterpreters</span> are the future</li>
+            <li class="fragment"><strong>Profile first</strong> - don't optimize blindly</li>
+            <li class="fragment"><strong>Handle errors</strong> - concurrent bugs are the hardest to debug</li>
+            <li class="fragment"><strong>Start with <code>concurrent.futures</code></strong> - swap executors as needed</li>
+        </ul>
+    </section>
+
+    <section data-auto-animate>
+        <h2>The Concurrency <span class="highlight-green">Clarity</span></h2>
+        <div style="border: 2px solid var(--python-yellow); border-radius: 12px; padding: 1em 1.5em; background: rgba(48,105,152,0.15); max-width: 700px; margin: 0 auto; font-size: 0.65em;">
+            <p style="text-align: center; color: var(--python-yellow); font-weight: bold; font-size: 1.2em; margin-bottom: 0.6em;">YOUR DECISION CHEAT SHEET</p>
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr style="border-bottom: 1px solid #444;">
+                    <td style="padding: 0.4em 0.5em; text-align: left;">I/O + High concurrency</td>
+                    <td style="padding: 0.4em 0.5em; text-align: center;">&#x2794;</td>
+                    <td style="padding: 0.4em 0.5em; text-align: left;"><span class="highlight-cyan">asyncio</span></td>
+                </tr>
+                <tr style="border-bottom: 1px solid #444;">
+                    <td style="padding: 0.4em 0.5em; text-align: left;">I/O + Simple code</td>
+                    <td style="padding: 0.4em 0.5em; text-align: center;">&#x2794;</td>
+                    <td style="padding: 0.4em 0.5em; text-align: left;"><span class="highlight-cyan">threading</span></td>
+                </tr>
+                <tr style="border-bottom: 1px solid #444;">
+                    <td style="padding: 0.4em 0.5em; text-align: left;">CPU + Python 3.13t+</td>
+                    <td style="padding: 0.4em 0.5em; text-align: center;">&#x2794;</td>
+                    <td style="padding: 0.4em 0.5em; text-align: left;"><span class="highlight-green">free-threading</span></td>
+                </tr>
+                <tr style="border-bottom: 1px solid #444;">
+                    <td style="padding: 0.4em 0.5em; text-align: left;">CPU + Any Python</td>
+                    <td style="padding: 0.4em 0.5em; text-align: center;">&#x2794;</td>
+                    <td style="padding: 0.4em 0.5em; text-align: left;"><span class="highlight-orange">multiprocessing</span></td>
+                </tr>
+                <tr style="border-bottom: 1px solid #444;">
+                    <td style="padding: 0.4em 0.5em; text-align: left;">Isolation / Sandboxing</td>
+                    <td style="padding: 0.4em 0.5em; text-align: center;">&#x2794;</td>
+                    <td style="padding: 0.4em 0.5em; text-align: left;"><span class="highlight-purple">subinterpreters</span></td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.4em 0.5em; text-align: left;">Don't know yet</td>
+                    <td style="padding: 0.4em 0.5em; text-align: center;">&#x2794;</td>
+                    <td style="padding: 0.4em 0.5em; text-align: left;"><span class="highlight-yellow">profile first!</span></td>
+                </tr>
+            </table>
+        </div>
+        <p class="fragment" style="font-size: 0.8em;">
+            From <span class="highlight-red">chaos</span> to <span class="highlight-green">clarity</span>. 🐍
+        </p>
+    </section>
+</section>
+
+<!-- Thank You & Resources -->
+<section data-background-gradient="linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)" style="text-align: center;">
+    <h2 style="margin-bottom: 0.6em;"><span class="highlight-yellow">Thank You!</span> 🙏</h2>
+    <div style="display: flex; justify-content: center; gap: 5em; align-items: center;">
+        <div style="text-align: center;">
+            <img src="static/git_pyconf.png" alt="GitHub QR" style="width: 280px; height: 280px; border-radius: 12px;" />
+            <p style="font-size: 0.6em; margin-top: 0.5em;">
+                <strong>GitHub Repo</strong><br/>
+                <code class="highlight-cyan" style="font-size: 0.85em;">github.com/vivekkeshore/pyconf_hyd_2026</code>
+            </p>
+        </div>
+        <div style="text-align: center;">
+            <img src="static/my LinkedIn.png" alt="LinkedIn QR" style="width: 280px; height: 280px; border-radius: 12px;" />
+            <p style="font-size: 0.6em; margin-top: 0.5em;">
+                <strong>LinkedIn</strong><br/>
+                <span style="color: #888;">Let's connect!</span>
+            </p>
+        </div>
+    </div>
+    <p style="font-size: 0.7em; color: #888; margin-top: 0.8em;">
+        All demos, benchmarks, and cheat sheet available in the repo.<br/>
+        Questions? Let's discuss!
+    </p>
+
+    <aside class="notes">
+        Point to both QR codes. All code is available. Encourage people to run the
+        benchmarks on their own machines. Thank the audience and open for Q&A.
+    </aside>
+</section>
+
+        </div>
+    </div>
+
+    <!-- Reveal.js -->
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/zoom/zoom.js"></script>
+
+    <script>
+        Reveal.initialize({
+            hash: true,
+            slideNumber: 'c/t',
+            showSlideNumber: 'speaker',
+            transition: 'slide',
+            transitionSpeed: 'default',
+            backgroundTransition: 'fade',
+            autoAnimateEasing: 'ease-in-out',
+            autoAnimateDuration: 0.8,
+            autoAnimateUnmatched: false,
+
+            // Controls
+            controls: true,
+            controlsTutorial: true,
+            progress: true,
+            center: true,
+
+            // Code highlighting
+            highlight: {
+                highlightOnLoad: true,
+            },
+
+            plugins: [
+                RevealNotes,
+                RevealHighlight,
+                RevealZoom,
+            ]
+        });
+    </script>
+</body>
+</html>
